@@ -1,0 +1,6 @@
+.build/
+build/
+Snappy.xcodeproj/
+public/
+.DS_Store
+.vscode/
