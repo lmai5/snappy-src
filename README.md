@@ -60,3 +60,6 @@ rebuilds. Without a certificate it signs ad-hoc, and macOS drops the grants on e
 - Picking a window in Snap Assist focuses just that window via the private
   `_SLPSSetFrontProcessWithOptions` (loaded with `dlsym`); activating the app publicly would raise
   all of its windows. If the symbols are missing it falls back to the public way.
+
+## License
+MIT, see [LICENSE](LICENSE). Downloads, website and release notes: https://github.com/lmai5/snappy (https://lmai5.github.io/snappy/).
