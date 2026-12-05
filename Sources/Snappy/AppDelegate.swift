@@ -7,7 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let defaults = UserDefaults.standard
     private let hotkeys = Hotkeys()
     private let dragSnapper = DragSnapper()
-    private let licensing = Licensing()
+    /// The website's support section holds the donation link, so it can change without an app update.
+    private static let supportURL = URL(string: "https://lmai5.github.io/snappy/#support")!
 
     private var statusItem: NSStatusItem!
     private var actionItems: [(NSMenuItem, Action)] = []
@@ -15,24 +16,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let setupItem = NSMenuItem(title: "Set Up Permissions…", action: #selector(showSetup), keyEquivalent: "")
     private let thumbnailsItem = NSMenuItem(title: "Show Window Previews", action: #selector(toggleThumbnails), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
-    private let licenseItem = NSMenuItem(title: "License…", action: #selector(showLicense), keyEquivalent: "")
+    private let supportItem = NSMenuItem(title: "Support Snappy…", action: #selector(openSupport), keyEquivalent: "")
 
     private var settings: SettingsWindow?
     private var setupWindow: SetupWindowController?
-    private var licenseWindow: LicenseWindowController?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         defaults.register(defaults: [Self.enabledKey: true, Thumbnailer.enabledKey: true])
         applyShortcuts()
-        dragSnapper.isAllowed = { [unowned self] in isEnabled && licensing.isUsable }
+        dragSnapper.isAllowed = { [unowned self] in isEnabled }
         dragSnapper.start()
         setUpMenu()
-        if !licensing.isUsable {
-            showLicense()
-        } else if needsSetup {
-            showSetup()
-        }
-        licensing.recheckIfDue { [weak self] in self?.updateMenu() }
+        #if HERO_SHOT
+        if HeroShot.isActive { return HeroShot.run() }
+        #endif
+        if needsSetup { showSetup() }
     }
 
     private var needsSetup: Bool {
@@ -59,8 +57,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func perform(_ action: Action) {
-        // The trial can run out while the app is running.
-        guard licensing.isUsable else { return showLicense() }
         action.perform()
     }
 
@@ -88,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         thumbnailsItem.target = self
         menu.addItem(thumbnailsItem)
         menu.addItem(.separator())
-        for item in [setupItem, loginItem, licenseItem] {
+        for item in [setupItem, loginItem, supportItem] {
             item.target = self
             menu.addItem(item)
         }
@@ -113,12 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setupItem.isHidden = !needsSetup
         thumbnailsItem.state = defaults.bool(forKey: Thumbnailer.enabledKey) ? .on : .off
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        switch licensing.state {
-        case .licensed: licenseItem.title = "License…"
-        case .trial(let daysLeft): licenseItem.title = "Free Trial: \(daysLeft) Day\(daysLeft == 1 ? "" : "s") Left – Buy…"
-        case .expired: licenseItem.title = "Trial Ended – Buy License…"
-        }
-        statusItem.button?.appearsDisabled = !isEnabled || !licensing.isUsable || !AXIsProcessTrusted()
+        statusItem.button?.appearsDisabled = !isEnabled || !AXIsProcessTrusted()
     }
 
     @objc private func performFromMenu(_ sender: NSMenuItem) {
@@ -173,21 +164,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setupWindow?.showWindow(nil)
     }
 
-    @objc private func showLicense() {
-        if licenseWindow == nil {
-            let controller = LicenseWindowController(licensing: licensing)
-            controller.onActivated = { [unowned self] in
-                updateMenu()
-                if needsSetup { showSetup() }
-            }
-            controller.onClose = { [unowned self] in
-                licenseWindow = nil
-                updateMenu()
-            }
-            licenseWindow = controller
-        }
-        NSApp.activate()
-        licenseWindow?.showWindow(nil)
+    @objc private func openSupport() {
+        NSWorkspace.shared.open(Self.supportURL)
     }
 
     /// macOS only applies a new Screen Recording grant to a freshly launched process.

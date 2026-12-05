@@ -273,6 +273,9 @@ private final class WindowCard: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     func setThumbnail(_ image: CGImage) {
+        #if HERO_SHOT
+        let image = HeroShot.blurred(image)
+        #endif
         thumbView.image = NSImage(cgImage: image, size: .zero)
         placeholder.isHidden = true
     }
